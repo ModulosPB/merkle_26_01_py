@@ -1,0 +1,63 @@
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: procesamientoia
+      POSTGRES_USER: alumno
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    # Solo accesible desde el propio servidor (DBeaver / psql con túnel SSH)
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # PostgreSQL 18+: el volumen se monta en /var/lib/postgresql
+      # (PGDATA pasa a ser /var/lib/postgresql/18/docker). NO usar .../data
+      - pg_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U alumno -d procesamientoia"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      args:
+        PYTHON_VERSION: ${PYTHON_VERSION:-3.13.4}
+    restart: unless-stopped
+    # Acceso directo SOLO desde este equipo (pruebas con curl, sin HTTPS ni dominio).
+    # Desde internet solo se llega a través de Caddy. Para escalar con
+    # --scale api=N, quita esta línea "ports" (el puerto no puede repetirse).
+    ports:
+      - "127.0.0.1:8000:8000"
+    # Para escalar a varios contenedores:  docker compose up -d --scale api=3
+    environment:
+      DATABASE_URL: postgresql+psycopg://alumno:${DB_PASSWORD}@postgres:5432/procesamientoia
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5.5}
+      OPENAI_INTERVALO_MS: ${OPENAI_INTERVALO_MS:-1000}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      USER_PASSWORD: ${USER_PASSWORD}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://proy2601.vercel.app,http://localhost:5173,http://127.0.0.1:5173}
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+      PROCESAMIENTO_NUMERO_TAREAS: ${PROCESAMIENTO_NUMERO_TAREAS:-4}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # HTTPS con certificado automático. API_HOST se define en .env
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    command: caddy reverse-proxy --from ${API_HOST} --to api:8000
+    volumes:
+      - caddy_data:/data
+    depends_on:
+      - api
+
+volumes:
+  pg_data:
+  caddy_data:
