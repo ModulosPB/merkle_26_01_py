@@ -52,6 +52,16 @@ class Settings(BaseSettings):
     user_password: str
     cors_allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    # --- Entornos de clase (todos opcionales; por defecto no cambian nada) ---
+    # Máximo de preguntas por CSV importado (0 = sin límite). Acota el gasto en OpenAI.
+    max_preguntas_csv: int = 0
+    # Si la base de datos está vacía, carga trabajos de ejemplo en cada estado
+    # (no llaman a OpenAI) para poder diseñar la interfaz sin procesar nada.
+    cargar_datos_demo: bool = False
+    # Vigilancia que adopta trabajos huérfanos. Desactívala en un único contenedor
+    # de pruebas: un trabajo PROCESANDO de ejemplo no debe reanudarse solo.
+    adopcion_activa: bool = True
+
     # --- Varios ------------------------------------------------------------
     db_pool_size: int = 5
     db_max_overflow: int = 5

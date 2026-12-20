@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.db import close_db, init_db
+from app.demo import cargar_datos_demo
 from app.errors import registrar_manejadores
 from app.limitador import LimitadorTurnos
 from app.openai_client import ClienteOpenAI
@@ -35,6 +36,10 @@ def create_app(openai_transport: httpx.AsyncBaseTransport | None = None) -> Fast
     async def lifespan(app: FastAPI):
         init_db(s.database_url, s.db_pool_size, s.db_max_overflow)
         await sembrar_usuarios(s.admin_password, s.user_password)
+        if s.cargar_datos_demo:
+            # El trabajo "en curso" de ejemplo solo se crea si nadie va a reanudarlo.
+            if await cargar_datos_demo(incluir_en_curso=not s.adopcion_activa):
+                log.info("Datos de ejemplo cargados")
 
         openai = ClienteOpenAI(
             s.openai_api_key,
@@ -45,13 +50,19 @@ def create_app(openai_transport: httpx.AsyncBaseTransport | None = None) -> Fast
         )
         procesador = Procesador(s, openai, LimitadorTurnos(s.openai_intervalo_ms))
         app.state.procesador = procesador
-        vigilante = asyncio.create_task(procesador.vigilar(), name="vigilante")
+        vigilante = (
+            asyncio.create_task(procesador.vigilar(), name="vigilante")
+            if s.adopcion_activa
+            else None
+        )
+        app.state.vigilante = vigilante
         log.info("Proceso %s listo", os.getpid())
         try:
             yield
         finally:
-            vigilante.cancel()
-            await asyncio.gather(vigilante, return_exceptions=True)
+            if vigilante is not None:
+                vigilante.cancel()
+                await asyncio.gather(vigilante, return_exceptions=True)
             await procesador.detener()
             await openai.cerrar()
             await close_db()

@@ -19,7 +19,8 @@ def validar_nombre(nombre: str | None) -> str:
     return nombre
 
 
-def extraer_preguntas(contenido: bytes | None) -> list[str]:
+def extraer_preguntas(contenido: bytes | None, maximo: int = 0) -> list[str]:
+    """`maximo` > 0 limita las preguntas por fichero (0 = sin límite)."""
     if not contenido:
         raise CsvInvalido("El fichero CSV es obligatorio y no puede estar vacío")
     try:
@@ -42,4 +43,8 @@ def extraer_preguntas(contenido: bytes | None) -> list[str]:
         preguntas.append(linea)
     if not preguntas:
         raise CsvInvalido("El documento CSV está vacio")
+    if maximo > 0 and len(preguntas) > maximo:
+        raise CsvInvalido(
+            f"El CSV tiene {len(preguntas)} preguntas y el máximo permitido es {maximo}"
+        )
     return preguntas

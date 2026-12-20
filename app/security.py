@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 import bcrypt
 from fastapi import Depends, Request
+from fastapi.security import HTTPBasic
 from sqlalchemy import select, text
 
 from app.db import sessionmaker
@@ -30,6 +31,11 @@ log = logging.getLogger("procesamientoia")
 _ROUNDS = 10
 # Para que el tiempo de respuesta no delate si el usuario existe.
 _HASH_FALSO = bcrypt.hashpw(b"no-importa", bcrypt.gensalt(_ROUNDS)).decode()
+
+
+# Solo para que Swagger (/docs) muestre el botón "Authorize". La validación real
+# se hace en autenticar(); con auto_error=False este esquema nunca rechaza nada.
+_esquema_basic = HTTPBasic(auto_error=False, description="Usuario y contraseña (HTTP Basic)")
 
 
 @dataclass(frozen=True)
@@ -64,7 +70,7 @@ def _credenciales(request: Request) -> tuple[str, str]:
     return usuario, clave
 
 
-async def autenticar(request: Request) -> Autenticado:
+async def autenticar(request: Request, _basic=Depends(_esquema_basic)) -> Autenticado:
     usuario, clave = _credenciales(request)
     # Sesión propia y breve: no interfiere con la transacción del endpoint.
     async with sessionmaker()() as session:

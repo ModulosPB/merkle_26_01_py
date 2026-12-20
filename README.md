@@ -155,9 +155,26 @@ conocidas, **no probadas**:
 En Windows, usa el entorno virtual para el editor y las dependencias, y ejecuta la
 aplicación y las pruebas con Docker o WSL.
 
+## Entorno para alumnos (`kit_alumno/`)
+
+La carpeta `kit_alumno/` es una plantilla para que los alumnos programen **el frontend** contra esta API
+en su propio ordenador (cada uno con su clave de OpenAI del curso). Contiene un `docker-compose.yml`
+propio, README para el alumno, referencia de la API, colección Postman, CSV de prueba y `PROFESOR.md`
+(cómo distribuir la imagen y limitar el gasto). Se reparte sin `PROFESOR.md`.
+
+Para ello la API tiene tres ajustes **opcionales** (por defecto no cambian nada):
+
+| Variable | Defecto | Efecto |
+|---|---|---|
+| `MAX_PREGUNTAS_CSV` | `0` | Máximo de preguntas por CSV importado (0 = sin límite); más → 400 `CSV INVALIDO` |
+| `CARGAR_DATOS_DEMO` | `false` | Si no hay ningún trabajo, crea 4 de ejemplo (finalizado, con errores, en curso, pendiente); no llaman a OpenAI |
+| `ADOPCION_ACTIVA` | `true` | Desactiva la vigilancia de trabajos huérfanos. Con ella desactivada y datos demo, se crea además un trabajo `PROCESANDO` estático |
+
+Con `HABILITAR_DOCS=true`, Swagger (`/docs`) muestra el botón **Authorize** (HTTP Basic).
+
 ## Estado de la verificación
 
-* **Probado (Linux, Python 3.13, PostgreSQL 16):** 29 pruebas, incluidas las de procesos
+* **Probado (Linux, Python 3.13, PostgreSQL 16):** 43 pruebas, incluidas las de procesos
   reales; arranque completo con `docker-entrypoint.sh` y 3 procesos sobre una base vacía.
 * **No probado todavía:** construcción de la imagen Docker, `docker compose up` completo,
   PostgreSQL 18, Python 3.13.4 exacto, Windows nativo y el cliente web real.

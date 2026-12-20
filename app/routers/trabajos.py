@@ -3,6 +3,7 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import repositorio as repo
+from app.config import get_settings
 from app.csv_import import extraer_preguntas, validar_nombre
 from app.db import get_session
 from app.schemas import PromptOut, ProgresoOut, RespuestaOut, TrabajoOut
@@ -26,7 +27,7 @@ async def importar_trabajo(
     """Crea un trabajo a partir de un CSV (multipart/form-data: nombre + fichero)."""
     nombre = validar_nombre(nombre)
     contenido = await fichero.read() if fichero is not None else None
-    preguntas = extraer_preguntas(contenido)
+    preguntas = extraer_preguntas(contenido, get_settings().max_preguntas_csv)
     trabajo = await repo.crear_trabajo(session, nombre, preguntas)
     return TrabajoOut.de(trabajo)
 
